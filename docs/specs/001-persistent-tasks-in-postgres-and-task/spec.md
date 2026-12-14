@@ -1,7 +1,7 @@
 ---
 spec_id: 001-persistent-tasks-in-postgres-and-task
 title: Persistent tasks in Postgres and task board in the web UI
-status: draft
+status: approved
 priority: P1
 shape: gitops-app
 ---
@@ -68,3 +68,4 @@ As a person using taskboard46, I want to create a task with a title and an optio
 
 - 2026-12-14 created
 - 2026-12-14 priority P1 proposed: P1: normal bug or feature
+- 2026-12-14 approved
