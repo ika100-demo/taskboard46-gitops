@@ -55,6 +55,8 @@ components:
       dev: {}
     expose:
       host: taskboard46-api
+    uses:
+      - postgres
   taskboard46-web:
     type: website
     lang: typescript
