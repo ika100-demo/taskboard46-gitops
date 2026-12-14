@@ -3,64 +3,110 @@ plan_id: 001-persistent-tasks-in-postgres-and-task
 spec: 001-persistent-tasks-in-postgres-and-task
 feature: Persistent tasks in Postgres and task board in the web UI
 gitops_app: ika100-demo/taskboard46-gitops
-status: draft
+status: completed
 repos:
-  - id: taskboard46-gitops
-    shape: gitops-app
-    summary: Postgres for the Task API, 2 API replicas in dev, API URL for the web UI
-    acs: [AC-001.1, AC-001.2, AC-001.4, AC-001.6]
-    order: before-merge
-    gitops:
-      - {resource: postgres, type: database}
-      - {uses: postgres, component: taskboard46-api}
-      - {replicas: 2, component: taskboard46-api, instance: dev}
-      - {env: {TASKBOARD46_API_URL: 'http://taskboard46-api'}, component: taskboard46-web}
-    depends_on: []
-    done: false
-  - id: taskboard46-api
-    shape: service-python
-    summary: Persistent tasks in Postgres
-    acs: [AC-001.1, AC-001.2, AC-001.3, AC-001.6]
-    criteria:
-      - "Given a reachable Postgres database named by `DATABASE_URL` that holds no tasks table, when the service starts, then it creates its schema itself, `GET /ready` answers 200 and `GET /tasks` answers 200 with `[]` (system AC-001.1) (replaces AC-001.4)"
-      - "Given tasks were created through `POST /tasks`, when the service process is stopped and a new one is started on the same database, then `GET /tasks` answers 200 with every one of them with the same `id`, `title` and `due_date`, oldest first (system AC-001.1)"
-      - "Given two service instances on the same database, when a task is created through `POST /tasks` of one of them, then `GET /tasks` of either instance includes it, and the list of both is the same, oldest first (system AC-001.2)"
-      - "Given a `POST /tasks` with `{\"title\": \"Buy milk\", \"due_date\": \"2027-01-31\"}` was answered 201, when `GET /tasks` follows on any instance, then it holds a task with that `id`, `title` `\"Buy milk\"` and `due_date` `\"2027-01-31\"` (system AC-001.6)"
-      - "Given the database cannot be reached, when a client sends `POST /tasks` or `GET /tasks`, then the response is 503 with JSON `{\"detail\": \"Task storage is unavailable. Please try again later.\"}` within 6 seconds, and no task is stored (system AC-001.3)"
-      - "Given the database cannot be reached, when `GET /ready` is called, then it answers 503 while `GET /health` keeps answering 200 (system AC-001.3)"
-      - "Given the database was unreachable and is reachable again, when `GET /ready`, `POST /tasks` and `GET /tasks` are called without restarting the service, then they answer 200, 201 and 200 (system AC-001.3)"
-    arguments: |
-      Connection settings come only from `DATABASE_URL` (the gitops entry injects it with `uses: [postgres]`); tests run against a real Postgres.
-      The request, response and 422 formats of spec 001-create-and-list-in-memory-tasks stay unchanged.
-      Oldest first means by a stored creation order (a sequence or creation timestamp plus sequence), not by `id`.
-    depends_on: []
-    done: false
-  - id: taskboard46-web
-    shape: web-nextjs
-    summary: Task board start page with list and create form
-    acs: [AC-001.4, AC-001.5, AC-001.6, AC-001.7, AC-001.8]
-    criteria:
-      - "Given `GET /tasks` of the Task API answers 200 with tasks, when a person opens the start page, then it lists every task in the order returned, each with its `title` and its `due_date` as `YYYY-MM-DD`, or the text `No due date` when `due_date` is `null` (system AC-001.4)"
-      - "Given `GET /tasks` answers 200 with `[]`, when a person opens the start page, then it shows the text `No tasks yet` and no list (system AC-001.5)"
-      - "Given the start page, when a person enters a title of 1 to 200 characters after trimming, optionally picks a due date in the date input, and submits, then the web UI sends `POST /tasks` with `title` and `due_date` (`YYYY-MM-DD` or `null`), and on 201 the new task appears in the list without a manual reload and the form is cleared (system AC-001.6)"
-      - "Given the create form, when a person submits a title that is empty, only whitespace or longer than 200 characters after trimming, then the form shows `Title must be 1 to 200 characters` next to the title field, keeps the entered values and sends no `POST /tasks` (system AC-001.7)"
-      - "Given `POST /tasks` answers 422 with a `detail` entry whose `loc` ends in `title`, when a person submits the form, then the form shows `Title must be 1 to 200 characters` next to the title field and keeps the entered values (system AC-001.7)"
-      - "Given `GET /tasks` cannot be reached, takes longer than 5 seconds, or answers anything but 200 with a JSON array, when a person opens the start page, then it shows `Tasks could not be loaded. Please try again later.` (system AC-001.8)"
-      - "Given `POST /tasks` cannot be reached, takes longer than 5 seconds, or answers anything but 201 or a 422 naming `title`, when a person submits the form, then it shows `The task could not be saved. Please try again.` and keeps the entered values (system AC-001.8)"
-    arguments: |
-      The Task API base URL comes from the environment variable `TASKBOARD46_API_URL` (in the cluster `http://taskboard46-api`); the Next.js server calls the API (server component and server action or route handler), the browser never calls it directly.
-      Rendering is dynamic (no build-time caching of the task list).
-    depends_on: []
-    done: false
+- id: taskboard46-gitops
+  shape: gitops-app
+  summary: Postgres for the Task API, 2 API replicas in dev, API URL for the web UI
+  acs:
+  - AC-001.1
+  - AC-001.2
+  - AC-001.4
+  - AC-001.6
+  order: before-merge
+  gitops:
+  - resource: postgres
+    type: database
+  - uses: postgres
+    component: taskboard46-api
+  - replicas: 2
+    component: taskboard46-api
+    instance: dev
+  - env:
+      TASKBOARD46_API_URL: http://taskboard46-api
+    component: taskboard46-web
+  depends_on: []
+  done: true
+- id: taskboard46-api
+  shape: service-python
+  summary: Persistent tasks in Postgres
+  acs:
+  - AC-001.1
+  - AC-001.2
+  - AC-001.3
+  - AC-001.6
+  criteria:
+  - Given a reachable Postgres database named by `DATABASE_URL` that holds no tasks table, when the service
+    starts, then it creates its schema itself, `GET /ready` answers 200 and `GET /tasks` answers 200 with
+    `[]` (system AC-001.1) (replaces AC-001.4)
+  - Given tasks were created through `POST /tasks`, when the service process is stopped and a new one
+    is started on the same database, then `GET /tasks` answers 200 with every one of them with the same
+    `id`, `title` and `due_date`, oldest first (system AC-001.1)
+  - Given two service instances on the same database, when a task is created through `POST /tasks` of
+    one of them, then `GET /tasks` of either instance includes it, and the list of both is the same, oldest
+    first (system AC-001.2)
+  - 'Given a `POST /tasks` with `{"title": "Buy milk", "due_date": "2027-01-31"}` was answered 201, when
+    `GET /tasks` follows on any instance, then it holds a task with that `id`, `title` `"Buy milk"` and
+    `due_date` `"2027-01-31"` (system AC-001.6)'
+  - 'Given the database cannot be reached, when a client sends `POST /tasks` or `GET /tasks`, then the
+    response is 503 with JSON `{"detail": "Task storage is unavailable. Please try again later."}` within
+    6 seconds, and no task is stored (system AC-001.3)'
+  - Given the database cannot be reached, when `GET /ready` is called, then it answers 503 while `GET
+    /health` keeps answering 200 (system AC-001.3)
+  - Given the database was unreachable and is reachable again, when `GET /ready`, `POST /tasks` and `GET
+    /tasks` are called without restarting the service, then they answer 200, 201 and 200 (system AC-001.3)
+  arguments: |
+    Connection settings come only from `DATABASE_URL` (the gitops entry injects it with `uses: [postgres]`); tests run against a real Postgres.
+    The request, response and 422 formats of spec 001-create-and-list-in-memory-tasks stay unchanged.
+    Oldest first means by a stored creation order (a sequence or creation timestamp plus sequence), not by `id`.
+  depends_on: []
+  done: true
+- id: taskboard46-web
+  shape: web-nextjs
+  summary: Task board start page with list and create form
+  acs:
+  - AC-001.4
+  - AC-001.5
+  - AC-001.6
+  - AC-001.7
+  - AC-001.8
+  criteria:
+  - Given `GET /tasks` of the Task API answers 200 with tasks, when a person opens the start page, then
+    it lists every task in the order returned, each with its `title` and its `due_date` as `YYYY-MM-DD`,
+    or the text `No due date` when `due_date` is `null` (system AC-001.4)
+  - Given `GET /tasks` answers 200 with `[]`, when a person opens the start page, then it shows the text
+    `No tasks yet` and no list (system AC-001.5)
+  - Given the start page, when a person enters a title of 1 to 200 characters after trimming, optionally
+    picks a due date in the date input, and submits, then the web UI sends `POST /tasks` with `title`
+    and `due_date` (`YYYY-MM-DD` or `null`), and on 201 the new task appears in the list without a manual
+    reload and the form is cleared (system AC-001.6)
+  - Given the create form, when a person submits a title that is empty, only whitespace or longer than
+    200 characters after trimming, then the form shows `Title must be 1 to 200 characters` next to the
+    title field, keeps the entered values and sends no `POST /tasks` (system AC-001.7)
+  - Given `POST /tasks` answers 422 with a `detail` entry whose `loc` ends in `title`, when a person submits
+    the form, then the form shows `Title must be 1 to 200 characters` next to the title field and keeps
+    the entered values (system AC-001.7)
+  - Given `GET /tasks` cannot be reached, takes longer than 5 seconds, or answers anything but 200 with
+    a JSON array, when a person opens the start page, then it shows `Tasks could not be loaded. Please
+    try again later.` (system AC-001.8)
+  - Given `POST /tasks` cannot be reached, takes longer than 5 seconds, or answers anything but 201 or
+    a 422 naming `title`, when a person submits the form, then it shows `The task could not be saved.
+    Please try again.` and keeps the entered values (system AC-001.8)
+  arguments: |
+    The Task API base URL comes from the environment variable `TASKBOARD46_API_URL` (in the cluster `http://taskboard46-api`); the Next.js server calls the API (server component and server action or route handler), the browser never calls it directly.
+    Rendering is dynamic (no build-time caching of the task list).
+  depends_on: []
+  done: true
 gitops_pin:
-  - service: taskboard46-api
-    overlay: dev
-    apply_after: taskboard46-api
-    note: the API with Postgres storage can run on its own once the database and DATABASE_URL are in place (gitops entry first)
-  - service: taskboard46-web
-    overlay: dev
-    apply_after: merge_of_all
-    note: the board needs the persistent API behind TASKBOARD46_API_URL to show and keep tasks
+- service: taskboard46-api
+  overlay: dev
+  apply_after: taskboard46-api
+  note: the API with Postgres storage can run on its own once the database and DATABASE_URL are in place
+    (gitops entry first)
+- service: taskboard46-web
+  overlay: dev
+  apply_after: merge_of_all
+  note: the board needs the persistent API behind TASKBOARD46_API_URL to show and keep tasks
 ---
 
 ## taskboard46-gitops — Postgres for the Task API, 2 API replicas in dev, API URL for the web UI
