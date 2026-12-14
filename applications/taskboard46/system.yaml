@@ -74,6 +74,7 @@ components:
       next-cache: /app/.next/cache
     env:
       NODE_ENV: production
+      TASKBOARD46_API_URL: http://taskboard46-api
     secretRefs: []
     resources:
       requests:
